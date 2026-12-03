@@ -137,13 +137,15 @@ export function separator(): any {
     return new St.BoxLayout({ style_class: 'o-tiling-separator', x_expand: true });
 }
 
-// GNOME 48+: maximize/unmaximize always act on both axes.
+// GNOME 49 dropped the flags argument; GNOME 48 still requires it.
 export function maximize(window: Meta.Window) {
-    window.maximize();
+    if (typeof (window as any).set_maximize_flags === 'function') window.maximize();
+    else (window as any).maximize(Meta.MaximizeFlags.BOTH);
 }
 
 export function unmaximize(window: Meta.Window) {
-    window.unmaximize();
+    if (typeof (window as any).set_maximize_flags === 'function') window.unmaximize();
+    else (window as any).unmaximize(Meta.MaximizeFlags.BOTH);
 }
 
 export function is_maximized(window: Meta.Window): boolean {
