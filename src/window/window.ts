@@ -977,7 +977,7 @@ export function activate(ext: Ext, move_mouse: boolean, win: Meta.Window) {
 
         const pointer_placement_permitted =
             move_mouse &&
-            !(Main as any).isModal &&
+            (Main as any).modalCount === 0 &&
             !(Main as any).layoutManager?.modalDialogGroup?.get_children()?.length &&
             ext.settings.mouse_cursor_follows_active_window() &&
             !pointer_already_on_window(win) &&
