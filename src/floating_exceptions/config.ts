@@ -68,6 +68,8 @@ export const DEFAULT_FLOAT_RULES: Array<FloatRule> = [
     { class: '^.*action=join.*$' },
     { class: 'gjs' },
     { class: 'io.github.bugaevc.wl-clipboard' },
+    { class: 'wofi' },
+    { class: 'walker' },
 ];
 
 export interface WindowRule {
