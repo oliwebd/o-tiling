@@ -775,5 +775,7 @@ export default class OTilingPreferences extends ExtensionPreferences {
             const values = text.split(',').map(s => s.trim()).filter(s => s.length > 0);
             settings.set_strv(key, values);
         });
+
+        row.connect('entry-activated', () => row.get_root()?.set_focus(null));
     }
 }
