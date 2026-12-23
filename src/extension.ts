@@ -3874,39 +3874,86 @@ export class Ext extends Ecs.System<ExtEvent> {
                 });
             };
 
-            if (this.auto_tiler && !win.meta.minimized && win.is_tilable(this) && this.is_workspace_tiled(win.workspace_id())) {
-                // Hide the active hint until the first tile pass — prevents it flashing at the centered pre-tile rect.
-                win.suppress_border_until_initial_tile();
+            const watch_initial_tile =
+                this.auto_tiler &&
+                !win.meta.minimized &&
+                window_type === 0 &&
+                !win.is_transient() &&
+                this.is_workspace_tiled(win.workspace_id());
 
-                const tile = () => {
+            if (watch_initial_tile) {
+                const tilable_at_create = win.is_tilable(this);
+                if (tilable_at_create) {
+                    // Hide the active hint until the first tile pass — prevents it flashing at the centered pre-tile rect.
+                    win.suppress_border_until_initial_tile();
+                }
+
+                const try_tile = (): boolean => {
+                    if (!this.auto_tiler || win.meta.minimized || !this.is_workspace_tiled(win.workspace_id())) {
+                        return false;
+                    }
+                    if (this.auto_tiler.attached.contains(entity)) {
+                        return true;
+                    }
+                    if (!win.is_tilable(this)) {
+                        return false;
+                    }
                     // Recover prev_focused from workspace_active if empty before tiling.
-                    if (this.auto_tiler && !this.previously_focused(win)) {
+                    if (!this.previously_focused(win)) {
                         const ws_id = win.workspace_id();
-                        const entity = this.workspace_active.get(ws_id);
-                        if (entity && !Ecs.entity_eq(entity, win.entity)) {
-                            const candidate = this.windows.get(entity);
+                        const prev_ent = this.workspace_active.get(ws_id);
+                        if (prev_ent && !Ecs.entity_eq(prev_ent, win.entity)) {
+                            const candidate = this.windows.get(prev_ent);
                             if (
                                 candidate &&
                                 candidate.is_tilable(this) &&
-                                this.auto_tiler.attached.contains(entity) &&
+                                this.auto_tiler.attached.contains(prev_ent) &&
                                 candidate.meta.get_monitor() === win.meta.get_monitor()
                             ) {
                                 this.prev_focused[0] = this.prev_focused[1];
-                                this.prev_focused[1] = entity;
+                                this.prev_focused[1] = prev_ent;
                             }
                         }
                     }
-                    this.auto_tiler?.auto_tile(this, win, this.init);
+                    this.auto_tiler.auto_tile(this, win, this.init);
                     // Suppress the border until Mutter commits the post-tile frame rect — prevents it drawing at the old/wrong position.
                     win.mark_border_settling();
+                    return true;
+                };
+
+                const tile = (is_async: boolean) => {
+                    if (!try_tile()) {
+                        win.clear_border_pending_initial_tile();
+                        // Fast Wayland launches can emit window-created before app_id/wm_class is set.
+                        const curr_wm = meta.get_wm_class();
+                        if (!curr_wm || curr_wm.trim().length === 0) {
+                            const wm_id = this.connect_meta(win, 'notify::wm-class', () => {
+                                const wc = meta.get_wm_class();
+                                if (!wc || wc.trim().length === 0) return;
+
+                                win.meta.disconnect(wm_id);
+                                const sigs = this.window_signals.get(entity);
+                                if (sigs) {
+                                    const idx = sigs.indexOf(wm_id);
+                                    if (idx !== -1) sigs.splice(idx, 1);
+                                }
+
+                                if (try_tile() && !tilable_at_create) {
+                                    this.connect_window(win);
+                                }
+                            });
+                        }
+                    } else if (is_async && !tilable_at_create) {
+                        this.connect_window(win);
+                    }
                     grab_focus();
                 };
 
                 if ((actor as Clutter.Actor).mapped) {
-                    tile();
+                    tile(false);
                 } else {
                     const id = actor.connect('first-frame', () => {
-                        tile();
+                        tile(true);
                         actor.disconnect(id);
                     });
                 }

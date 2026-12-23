@@ -584,6 +584,11 @@ export class ShellWindow {
         this._border_pending_initial_tile = true;
     }
 
+    /** Clears initial-tile border suppression if a deferred tile check skips this window. */
+    clear_border_pending_initial_tile() {
+        this._border_pending_initial_tile = false;
+    }
+
     /** Hides the border and defers show_border() until Mutter commits the post-tile frame rect. */
     mark_border_settling() {
         // The initial tile pass is underway — the settle re-shows the hint at the final geometry.
