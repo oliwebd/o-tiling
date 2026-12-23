@@ -2764,11 +2764,6 @@ export class Ext extends Ecs.System<ExtEvent> {
             this._focused_signal_connected = true;
 
             this.connect((global as any).display, 'notify::focus-window', (display: any, window: any) => {
-                // Disallow refocus if a modal window is active (GNOME 48+: Main.modalCount)
-                if ((Main as any).modalCount > 0) {
-                    return;
-                }
-
                 log.debug(`notify::focus-window fired, get_focus_window=${(global as any).display.get_focus_window()?.get_wm_class() ?? 'null'}`);
 
                 const refocus_tiled_window = () => {
@@ -2802,6 +2797,12 @@ export class Ext extends Ecs.System<ExtEvent> {
 
                 // Delay to allow focus to resolve (fixes IntelliJ IDE windows).
                 this.register_fn(() => {
+                    // Disallow refocus if a modal window is active (GNOME 48+: Main.modalCount)
+                    // Alt+Tab activates the chosen window before the switcher pops its modal, so we need
+                    // to check the modal status here after the delay so the switcher can dismiss first.
+                    if ((Main as any).modalCount > 0) {
+                        return;
+                    }
                     // Skip only if the shell truly holds focus (no real window focused). When a real
                     // window is focused, the pointer merely hovering the dock/panel (e.g. a dash app
                     // icon, whose ancestor matches `is_panel_actor`) must NOT suppress focus handling.
