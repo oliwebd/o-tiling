@@ -2439,22 +2439,6 @@ export class Ext extends Ecs.System<ExtEvent> {
 
     on_workspace_added(workspace: any) {
         this.ignore_display_update = true;
-        const index = typeof workspace === 'number' ? workspace : workspace.index();
-
-        if (typeof workspace !== 'number') {
-            this.setup_workspace_signals(workspace);
-        }
-    }
-
-    setup_workspace_signals(ws: any) {
-        let index = ws.index();
-        this.connect_workspace(ws, 'notify::workspace-index', () => {
-            if (ws !== null) {
-                const new_index = ws.index();
-                this.on_workspace_index_changed(index, new_index);
-                index = new_index;
-            }
-        });
     }
 
     /** Handle workspace change events */
@@ -2477,13 +2461,6 @@ export class Ext extends Ecs.System<ExtEvent> {
                 this.size_signals_unblock(win);
             }
         }
-    }
-
-    on_workspace_index_changed(prev: number, next: number) {
-        this.on_workspace_modify(
-            (current) => current == prev,
-            (_) => next,
-        );
     }
 
     on_workspace_modify(
@@ -2674,10 +2651,6 @@ export class Ext extends Ecs.System<ExtEvent> {
         });
 
         const workspace_manager = wom;
-
-        for (const [, ws] of iter_workspaces(workspace_manager)) {
-            this.setup_workspace_signals(ws);
-        }
 
         this.connect(display as any, 'workareas-changed', () => {
             this.update_display_configuration(true);
@@ -4199,16 +4172,6 @@ function load_theme(): string | any {
     } catch (e) {
         log.error('failed to load stylesheet: ' + e);
         return null;
-    }
-}
-
-function* iter_workspaces(manager: any): IterableIterator<[number, any]> {
-    let idx = 0;
-    let ws = manager.get_workspace_by_index(idx);
-    while (ws !== null) {
-        yield [idx, ws];
-        idx += 1;
-        ws = manager.get_workspace_by_index(idx);
     }
 }
 
